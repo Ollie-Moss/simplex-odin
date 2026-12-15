@@ -54,4 +54,5 @@ render :: proc(user_interface: ^UserInterface, reg: ^assets.Asset_Registry) {
 		reg,
 		graphics.calculate_projection({f32(s.width), f32(s.height)}),
 	)
+	clear(&user_interface.cmd_buf)
 }

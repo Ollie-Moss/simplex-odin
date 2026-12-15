@@ -29,7 +29,7 @@ main :: proc() {
 
 	font := graphics.load_font(&asset_registry, {path = "fonts/arial.ttf"})
 
-	spriteShader := graphics.load_shader_from_path(
+	spriteShader := graphics.load_shader(
 		&asset_registry,
 		{vertexPath = "src/shaders/sprite.vert", fragmentPath = "src/shaders/sprite.frag"},
 	)

@@ -104,7 +104,7 @@ hug_pass :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
 }
 
 hug_axis :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
-	if (node.width_mode != .Hug && node.width_mode != .Grow) {
+	if (get_size_mode(node, axis) != .Hug && get_size_mode(node, axis) != .Grow) {
 		return
 	}
 
@@ -120,6 +120,16 @@ hug_axis :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
 	}
 
 	set_retained(node, axis, target_retained)
+
+
+	// FIXME: Better indicator than 0 len & placement (this is label sizing)
+	label, is_label := &node.kind.(Label_Node)
+	if (!is_label) {
+		return
+	}
+	if get_retained(node, .Height)^ == 0 && get_size_mode(node, .Height) == .Hug {
+		set_retained(node, .Height, label.size * f32(len(label.lines)))
+	}
 }
 
 grow_pass :: proc(node: ^Node, surface_size: vmath.vec2, axis: Axis) {
@@ -189,6 +199,8 @@ text_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
 		label.content,
 		Text_Measure_Options{font_name = label.font_name, font_size = label.size},
 	)
+
+	// FIXME: Better indicator than 0 len & placement (this is label sizing)
 	if get_retained(node, .Width)^ == 0 && get_size_mode(node, .Width) == .Hug {
 		set_retained(node, .Width, measured)
 	}
@@ -198,6 +210,7 @@ text_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
 	start := 0
 	end := 0
 
+	// FIXME: Break on words and such instead of individual characters
 	for start < len(label.content) {
 		end := start
 		for end < len(label.content) {
