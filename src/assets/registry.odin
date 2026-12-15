@@ -18,6 +18,7 @@ destroy_asset_list :: proc(list: Asset_List) {
 Asset_Registry :: struct {
 	asset_lists:        [dynamic]Asset_List,
 	type_to_asset_list: map[typeid]u32,
+	defaults_list:      map[typeid]rawptr,
 }
 
 make_registry :: proc() -> Asset_Registry {
@@ -89,4 +90,15 @@ insert_asset :: proc(registry: ^Asset_Registry, data: $T) -> Asset_Handle {
 	append(&asset_list.data, ptr)
 
 	return Asset_Handle(len(asset_list.data) - 1)
+}
+
+set_defaults :: proc(registry: ^Asset_Registry, data: $T) -> ^T {
+	ptr := new(T)
+	ptr^ = data
+	registry.defaults_list[T] = ptr
+	return cast(^T)registry.defaults_list[T]
+}
+
+get_defaults :: proc(registry: ^Asset_Registry, $T: typeid) -> ^T {
+	return cast(^T)registry.defaults_list[T]
 }

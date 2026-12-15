@@ -1,38 +1,7 @@
-package input
+package view
 
-import "core:fmt"
-import "simplex:input"
 import "simplex:vmath"
 import "vendor:glfw"
-
-key_callback :: proc "c" (window: glfw.WindowHandle, glfw_key, scancode, glfw_action, mods: i32) {
-	key := Key(glfw_key)
-	key_state := KeyState(glfw_action)
-
-	if key == .Unknown {
-		return
-	}
-
-	input_state.keys[key] = key_state
-}
-
-mouse_callback :: proc "c" (window: glfw.WindowHandle, glfw_button, glfw_action, mods: i32) {
-	mouse_button := MouseButton(glfw_button)
-	button_state := KeyState(glfw_action)
-	input_state.mouse_buttons[mouse_button] = button_state
-}
-
-scroll_callback :: proc "c" (window: glfw.WindowHandle, xoffset: f64, yoffset: f64) {
-	input_state.scroll_delta = f32(yoffset)
-}
-
-init :: proc(window: glfw.WindowHandle) {
-	input_state.keys = make(map[Key]KeyState)
-	glfw.SetMouseButtonCallback(window, mouse_callback)
-	glfw.SetKeyCallback(window, key_callback)
-	glfw.SetScrollCallback(window, scroll_callback)
-}
-
 
 KeyState :: enum i32 {
 	Release = glfw.RELEASE,
@@ -173,32 +142,73 @@ Key :: enum i32 {
 }
 
 InputState :: struct {
-	keys:              map[Key]KeyState,
-	mouse_buttons:     map[MouseButton]KeyState,
+	keys:              [glfw.KEY_LAST + 1]KeyState,
+	mouse_buttons:     [glfw.MOUSE_BUTTON_LAST + 1]KeyState,
 	scroll_delta:      f32,
 	current_mouse_pos: vmath.vec2,
 	last_mouse_pos:    vmath.vec2,
 }
 
+// ---------------------------------------------------------------------------
+// GLFW callbacks
+//
+// These are `proc "c"`, so they can't capture anything and have no Odin
+// context. The InputState is stashed on the window via the user pointer and
+// fetched back out here. Fixed arrays (not maps) are used so nothing needs to
+// allocate inside a callback.
+// ---------------------------------------------------------------------------
+
 @(private)
-input_state := InputState {
-	last_mouse_pos    = {0, 0},
-	current_mouse_pos = {0, 0},
-	scroll_delta      = 0,
+get_state :: #force_inline proc "contextless" (window: glfw.WindowHandle) -> ^InputState {
+	state := cast(^Window_State)glfw.GetWindowUserPointer(window)
+	return state.input_state
 }
 
-update :: proc(window: glfw.WindowHandle) {
-	input_state.scroll_delta = 0
+key_callback :: proc "c" (window: glfw.WindowHandle, key, scancode, action, mods: i32) {
+	if key == glfw.KEY_UNKNOWN {
+		return
+	}
+	get_state(window).keys[key] = KeyState(action)
+}
 
-	x, y := glfw.GetCursorPos(window)
-	_, height := glfw.GetWindowSize(window)
-	current_pos := vmath.vec2{f32(x), f32(height) - f32(y)}
+mouse_callback :: proc "c" (window: glfw.WindowHandle, button, action, mods: i32) {
+	get_state(window).mouse_buttons[button] = KeyState(action)
+}
 
-	input_state.last_mouse_pos = input_state.current_mouse_pos
-	input_state.current_mouse_pos = current_pos
+scroll_callback :: proc "c" (window: glfw.WindowHandle, xoffset, yoffset: f64) {
+	get_state(window).scroll_delta += f32(yoffset)
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+
+init_input :: proc(window: ^Window) {
+	handle := window.handle
+	glfw.SetKeyCallback(handle, key_callback)
+	glfw.SetMouseButtonCallback(handle, mouse_callback)
+	glfw.SetScrollCallback(handle, scroll_callback)
+}
+
+// Call once per frame. Resets per-frame values, pumps GLFW events, updates
+// the mouse position, and returns the state for this frame.
+poll_events :: proc(window: ^Window) -> ^InputState {
+	state := get_state(window.handle)
+	state.scroll_delta = 0
 
 	glfw.PollEvents()
+
+	x, y := glfw.GetCursorPos(window.handle)
+	_, height := glfw.GetWindowSize(window.handle)
+	state.last_mouse_pos = state.current_mouse_pos
+	state.current_mouse_pos = {f32(x), f32(height) - f32(y)}
+
+	return state
 }
+
+// ---------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------
 
 is_pressed :: proc {
 	is_pressed_key,
@@ -210,36 +220,40 @@ is_held :: proc {
 	is_held_mouse,
 }
 
-is_pressed_key :: proc(key: Key) -> bool {
-	state := input_state.keys[key]
-	return state == .Pressed || state == .Repeat
+is_held_key :: proc(state: ^InputState, key: Key) -> bool {
+	if key == .Unknown {return false}
+	s := state.keys[int(key)]
+	return s == .Pressed || s == .Repeat
 }
 
-is_held_key :: proc(key: Key) -> bool {
-	state := input_state.keys[key]
-	return state == .Pressed || state == .Repeat
+is_held_mouse :: proc(state: ^InputState, button: MouseButton) -> bool {
+	s := state.mouse_buttons[int(button)]
+	return s == .Pressed || s == .Repeat
 }
 
-is_pressed_mouse :: proc(mouseButton: MouseButton) -> bool {
-	state := input_state.mouse_buttons[mouseButton]
-	return state == .Pressed || state == .Repeat
+is_pressed_key :: proc(state: ^InputState, key: Key) -> bool {
+	if key == .Unknown {return false}
+	s := state.keys[int(key)]
+	return s == .Pressed || s == .Repeat
 }
 
-is_held_mouse :: proc(mouseButton: MouseButton) -> bool {
-	state := input_state.mouse_buttons[mouseButton]
-	return state == .Pressed || state == .Repeat
+is_pressed_mouse :: proc(state: ^InputState, button: MouseButton) -> bool {
+	s := state.mouse_buttons[int(button)]
+	return s == .Pressed || s == .Repeat
 }
 
-get_scroll_delta :: proc() -> f32 {
-	return input_state.scroll_delta
+get_scroll_delta :: proc(state: ^InputState) -> f32 {
+	return state.scroll_delta
 }
 
-get_mouse_pos :: proc() -> vmath.vec2 {
-	return input_state.current_mouse_pos
+get_mouse_pos :: proc(state: ^InputState) -> vmath.vec2 {
+	return state.current_mouse_pos
 }
-get_last_mouse_pos :: proc() -> vmath.vec2 {
-	return input_state.last_mouse_pos
+
+get_last_mouse_pos :: proc(state: ^InputState) -> vmath.vec2 {
+	return state.last_mouse_pos
 }
-get_mouse_delta :: proc() -> vmath.vec2 {
-	return input_state.last_mouse_pos - input_state.current_mouse_pos
+
+get_mouse_delta :: proc(state: ^InputState) -> vmath.vec2 {
+	return state.current_mouse_pos - state.last_mouse_pos
 }

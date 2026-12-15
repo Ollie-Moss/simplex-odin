@@ -29,7 +29,7 @@ main :: proc() {
 
 	font := graphics.load_font(&simplex.asset_registry, {path = "fonts/arial.ttf"})
 
-	spriteShader := graphics.load_shader(
+	spriteShader := graphics.load_shader_from_path(
 		&simplex.asset_registry,
 		{vertexPath = "src/shaders/sprite.vert", fragmentPath = "src/shaders/sprite.frag"},
 	)
@@ -103,7 +103,7 @@ main :: proc() {
 	for !core.should_quit(&simplex) {
 		calculate_fps(&stats, 0.04)
 
-		input.update(simplex.window.windowHandle)
+		input.update(simplex.window.handle)
 
 		ecs.iterate_view(&render_view, &renderer, render_system)
 
@@ -113,31 +113,7 @@ main :: proc() {
 			strings.center_justify(fps_str, 20, " ", context.temp_allocator),
 		)
 
-		ui_view := ui.column(
-			ui.Style {
-				width_mode = .Grow,
-				height_mode = .Grow,
-				color = ui.hex(0x121211),
-				padding = {10, 10, 10, 10},
-				gap = 12,
-			},
-			ui.row(
-				ui.Style{width_mode = .Grow, height_mode = .Grow, color = ui.hex(0x262624)}, // header
-				ui.label(fps_display, {width_mode = .Grow, color = {0, 0, 0, 0}}),
-			),
-			ui.element(
-				ui.Style{width_mode = .Grow, color = ui.hex(0x262624)}, // content
-				ui.show(input.is_held_mouse(.Mouse1), ui.label("Mouse Held")),
-			),
-		)
-
 		surface_size := vmath.vec2(view.get_window_size(&simplex.window))
-
-		ui.reconcile(tree, ui_view)
-		ui.layout(tree, surface_size)
-		cmds := make([dynamic]ui.Render_Command, context.temp_allocator)
-		ui.render(tree.root, &cmds)
-		ui_host.render_ui(&ui_renderer, font_provider, &cmds)
 
 		cam := ecs.get_component(&simplex.registry, camera_entity, Camera)
 		cam_trans := ecs.get_component(&simplex.registry, camera_entity, vmath.Transform)
@@ -162,7 +138,7 @@ main :: proc() {
 			&simplex.asset_registry,
 			graphics.calculate_projection(vmath.vec2(view.get_window_size(&simplex.window))),
 		)
-		view.update(simplex.window)
+		view.swap_buffers(simplex.window)
 
 		free_all(context.temp_allocator)
 	}

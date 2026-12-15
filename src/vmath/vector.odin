@@ -4,6 +4,10 @@ ivec2 :: [2]i32
 ivec3 :: [3]i32
 ivec4 :: [4]i32
 
+uvec2 :: [2]u32
+uvec3 :: [3]u32
+uvec4 :: [4]u32
+
 u16vec2 :: [2]u16
 u16vec3 :: [3]u16
 u16vec4 :: [4]u16

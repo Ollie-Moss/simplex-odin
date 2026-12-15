@@ -32,7 +32,7 @@ destroy_simplex :: proc(simplex: ^Simplex) {
 init :: proc(simplex: ^Simplex) {
 	view.init()
 	simplex.window = view.create_window(simplex.options.windowOptions)
-	input.init(simplex.window.windowHandle)
+	input.init(simplex.window.handle)
 	simplex.registry = ecs.make_registry()
 	graphics.init()
 

@@ -16,9 +16,9 @@ Batch :: struct {
 	end:     int,
 }
 
-make_renderer_2D :: proc(shader: Shader_Handle) -> BatchRenderer2D {
+make_renderer_2D :: proc(reg: ^assets.Asset_Registry) -> BatchRenderer2D {
 	return BatchRenderer2D {
-		shader = shader,
+		shader = get_defaults(reg).sprite_shader,
 		batch_mesh = create_instanced_quad_mesh(),
 		buffer = make([dynamic]Quad_Vertex_2D),
 	}

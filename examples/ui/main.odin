@@ -22,14 +22,14 @@ main :: proc() {
 
 	graphics.init()
 
-	input.init(window.windowHandle)
+	input.init(window.handle)
 
 	asset_registry := assets.make_registry()
 	defer assets.destroy_registry(&asset_registry)
 
 	font := graphics.load_font(&asset_registry, {path = "fonts/arial.ttf"})
 
-	spriteShader := graphics.load_shader(
+	spriteShader := graphics.load_shader_from_path(
 		&asset_registry,
 		{vertexPath = "src/shaders/sprite.vert", fragmentPath = "src/shaders/sprite.frag"},
 	)
@@ -48,7 +48,7 @@ main :: proc() {
 
 	for !view.should_quit(window) {
 
-		input.update(window.windowHandle)
+		input.update(window.handle)
 
 		ui_view := ui.column(
 			ui.Style {
@@ -59,7 +59,12 @@ main :: proc() {
 				gap = 12,
 			},
 			ui.row(
-				ui.Style{main_align = .Center, width_mode = .Grow, height_mode = .Grow, color = ui.hex(0x262624)}, // header
+				ui.Style {
+					main_align = .Center,
+					width_mode = .Grow,
+					height_mode = .Grow,
+					color = ui.hex(0x262624),
+				}, // header
 				ui.label("Hello, World!", {width_mode = .Hug, color = {0, 0, 0, 0}}),
 			),
 			ui.element(
@@ -83,7 +88,7 @@ main :: proc() {
 			&asset_registry,
 			graphics.calculate_projection(vmath.vec2(view.get_window_size(&window))),
 		)
-		view.update(window)
+		view.swap_buffers(window)
 
 		free_all(context.temp_allocator)
 	}
