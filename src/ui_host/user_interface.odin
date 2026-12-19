@@ -21,7 +21,7 @@ make_ui :: proc(reg: ^assets.Asset_Registry, surface: ^view.Surface) -> ^UserInt
 	user_interface.renderer = graphics.make_renderer_2D(reg)
 
 	user_interface.font_provider = make_font_provider(reg)
-	store_font(user_interface.font_provider, "Arial", get_defaults(reg).arial)
+	store_font(user_interface.font_provider, "Arial", graphics.get_defaults(reg).arial)
 
 	backend := make_backend(user_interface.font_provider)
 	user_interface.tree = ui.make_tree(backend)

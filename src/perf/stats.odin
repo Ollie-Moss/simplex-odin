@@ -23,7 +23,7 @@ make_engine_stats :: proc() -> Engine_Stats {
 	return Engine_Stats{last_frame_start = time.now()}
 }
 
-calculate_fps :: proc(stats: ^Engine_Stats, update_delay: f64) {
+calculate_fps :: proc(stats: ^Engine_Stats, update_delay: f64 = 0.04) {
 	frame_start := time.now()
 	delta := time.duration_seconds(time.diff(stats.last_frame_start, frame_start))
 	stats.last_frame_start = time.now()
