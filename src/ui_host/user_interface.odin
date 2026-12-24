@@ -1,6 +1,6 @@
 package ui_host
 
-import "core:fmt"
+import "simplex:vmath"
 import "simplex:assets"
 import "simplex:graphics"
 import "simplex:ui"
@@ -52,7 +52,7 @@ render :: proc(user_interface: ^UserInterface, reg: ^assets.Asset_Registry) {
 	graphics.render(
 		&user_interface.renderer,
 		reg,
-		graphics.calculate_projection({f32(s.width), f32(s.height)}),
+		vmath.calculate_projection({f32(s.width), f32(s.height)}),
 	)
 	clear(&user_interface.cmd_buf)
 }

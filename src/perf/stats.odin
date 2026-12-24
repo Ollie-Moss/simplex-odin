@@ -4,6 +4,7 @@ import "core:time"
 
 Engine_Stats :: struct {
 	fps:                        f64,
+	dt:                         f64,
 	frame_time:                 f32,
 	frame_count:                i32,
 	last_frame_start:           time.Time,
@@ -26,6 +27,7 @@ make_engine_stats :: proc() -> Engine_Stats {
 calculate_fps :: proc(stats: ^Engine_Stats, update_delay: f64 = 0.04) {
 	frame_start := time.now()
 	delta := time.duration_seconds(time.diff(stats.last_frame_start, frame_start))
+    stats.dt = delta;
 	stats.last_frame_start = time.now()
 
 	stats.accumulated_time += delta

@@ -2,6 +2,7 @@ package graphics
 
 import "simplex:assets"
 import "simplex:view"
+import "simplex:vmath"
 
 Defaults :: struct {
 	arial:         Font_Handle,
@@ -33,6 +34,10 @@ default_render :: proc(reg: ^assets.Asset_Registry, surface: ^view.Surface) {
 	render(
 		&get_defaults(reg).renderer,
 		reg,
-		calculate_projection({f32(surface.width), f32(surface.height)}),
+		vmath.calculate_projection({f32(surface.width), f32(surface.height)}),
 	)
+}
+
+default_render_cam :: proc(reg: ^assets.Asset_Registry, cam: ^Camera) {
+	render(&get_defaults(reg).renderer, reg, cam.projection.calculate(&cam.projection))
 }
