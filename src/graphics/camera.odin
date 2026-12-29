@@ -7,7 +7,7 @@ import "simplex:vmath"
 Camera :: struct #all_or_none {
 	nearZClip: f32,
 	farZClip:  f32,
-	transform: ^vmath.Transform,
+	transform: vmath.Transform,
 	surface:   ^view.Surface,
 	variant:   Camera_Variant,
 }
@@ -27,14 +27,14 @@ Perspective_Camera :: struct {
 	using base: Camera,
 }
 
-camera_2d :: proc(transform: ^vmath.Transform, surface: ^view.Surface) -> ^Ortho_Camera {
+camera_2d :: proc(surface: ^view.Surface) -> ^Ortho_Camera {
 	cam := new(Ortho_Camera)
 	cam.base = Camera {
 		nearZClip = -100,
-		farZClip  = 100,
-		transform = transform,
-		surface   = surface,
-		variant   = cam,
+		farZClip = 100,
+		surface = surface,
+		variant = cam,
+		transform = vmath.Transform{position = {0, 0, 0}, size = {0, 0, 0}},
 	}
 	cam.zoom = 1
 	cam.target_zoom = 1

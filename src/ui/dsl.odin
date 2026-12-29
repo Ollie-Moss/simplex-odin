@@ -20,6 +20,8 @@ Child :: union {
 }
 
 kids :: proc(children: ..Child) -> [dynamic]Element {
+	// FIXME: Maybe free this here or give ui host some allocator to ensure its freed,
+	// idk if i like relying on the main loop freeing all this at the end
 	elements := make([dynamic]Element, context.temp_allocator)
 	for &child, slot_index in children {
 		switch &typed_child in child {
@@ -68,6 +70,16 @@ column :: proc(style: Style, children: ..Child) -> Element {
 	return elem
 }
 
+foreach :: proc(children: ^$T/[dynamic]$E, transform: proc(item: ^E) -> Element) -> []Element {
+	// FIXME: see proc kids() FIXEME comment
+	elements := make([]Element, len(children), context.temp_allocator)
+	for &child, i in children {
+		elements[i] = transform(&child)
+	}
+
+	return elements
+}
+
 row :: proc(style: Style, children: ..Child) -> Element {
 	elem := Element {
 		style    = style,
@@ -84,7 +96,7 @@ label :: proc {
 
 label_string :: proc(text: string, style: Style = {}, children: ..Child) -> Element {
 	return {
-		kind = Label_Element{font_name = "Arial", content = text, color = {1, 1, 1, 1}, size = 24},
+		kind = Label_Element{font_name = "Arial", content = text, color = {1, 1, 1, 1}, size = 18},
 		style = style,
 		children = kids(..children),
 	}

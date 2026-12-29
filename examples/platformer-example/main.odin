@@ -39,10 +39,14 @@ main :: proc() {
 
 	main_ui := ui_host.make_ui(ctx.asset_reg, &ctx.window.surface)
 
-	cam_transform := vmath.Transform {
-		position = {0, 360, 0},
-	}
-	cam2d := graphics.camera_2d(&cam_transform, &ctx.window.surface)
+	space_mono := graphics.load_font_from_bytes(
+		ctx.asset_reg,
+		{raw_data = #load("../../fonts/space_mono.ttf")},
+	)
+	ui_host.store_font(main_ui.font_provider, "space_mono", space_mono)
+
+	cam2d := graphics.camera_2d(&ctx.window.surface)
+	cam2d.transform.position.y = 360 // just to line up the bottom of the cam with y: 0
 
 	player := create_player(ctx.ecs_reg)
 
@@ -59,17 +63,13 @@ main :: proc() {
 		}
 		ecs.iterate_view(&render_view, &ctx, render_system)
 
-		cam2d.target_zoom += ctx.input_state.scroll_delta * (0.5 * cam2d.zoom / 5.0)
+		cam2d.target_zoom += ctx.input_state.scroll_delta * (0.5 * cam2d.target_zoom / 5.0)
 		cam2d.zoom = ease_out(cam2d.zoom, cam2d.target_zoom, 0.25, f32(ctx.time_info.delta_time))
 
 		graphics.default_render_cam(ctx.asset_reg, cam2d)
 
 		// ui
-		ui_host.layout(
-			main_ui,
-			create_main_ui(ctx.input_state, fmt.tprintf("FPS: %.0f", ctx.time_info.fps)),
-		)
-
+		ui_host.layout(main_ui, create_main_ui(&ctx, player))
 		ui_host.render(main_ui, ctx.asset_reg)
 
 		app.end_frame(&ctx)
@@ -99,8 +99,11 @@ physics_system :: proc(
 	transform: ^vmath.Transform,
 	rb: ^Rigid_Body_2D,
 ) {
-	// drag
-	append(&rb.forces, -rb.velocity * rb.mass)
+	drag := -rb.velocity * rb.mass
+	if (transform.position.y <= 0) {
+		drag *= 4.0
+	}
+	append(&rb.forces, drag)
 
 	force_sum := vmath.vec2{0, 0}
 	for force in rb.forces {
@@ -157,12 +160,22 @@ handle_movement :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) {
 	}
 }
 
-create_main_ui :: proc(state: ^view.Input_State, fps_display: string) -> ui.Element {
+create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
+	rb := ecs.get_component(ctx.ecs_reg, player, Rigid_Body_2D)
+	trans := ecs.get_component(ctx.ecs_reg, player, vmath.Transform)
+
+	stats := make([dynamic]string, context.temp_allocator)
+	append(&stats, fmt.tprintf("fps:        % -8.0f", ctx.time_info.fps))
+	append(&stats, fmt.tprintf("frame time: % -8.3f ms", ctx.time_info.delta_time * 1000))
+	append(&stats, fmt.tprintf("player vel: (% 8.2f, % 8.2f)", rb.velocity.x, rb.velocity.y))
+	append(&stats, fmt.tprintf("player pos: (% 8.2f, % 8.2f)", trans.position.x, trans.position.y))
+
+
 	return ui.column(
 		ui.Style {
 			width_mode = .Fixed,
 			height_mode = .Grow,
-			width = ui.pixels(200),
+			width = ui.pixels(400),
 			color = color.hex(0x121211),
 			padding = {10, 10, 10, 10},
 			gap = 12,
@@ -173,9 +186,13 @@ create_main_ui :: proc(state: ^view.Input_State, fps_display: string) -> ui.Elem
 				width_mode = .Grow,
 				height_mode = .Grow,
 				color = color.hex(0x262624),
-				padding = {top = 10, left = 20},
+				padding = {top = 10, left = 10},
 			}, // header
-			ui.label(fps_display, {height_mode = .Hug, color = {0, 0, 0, 0}}),
+			ui.foreach(&stats, proc(t: ^string) -> ui.Element {
+					return ui.label(
+						{content = t^, font_name = "space_mono", color = {1, 1, 1, 1}, size = 24},
+						{height_mode = .Hug, color = {0, 0, 0, 0}},
+					)}),
 		),
 	)
 }
