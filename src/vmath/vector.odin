@@ -20,3 +20,11 @@ Transform :: struct {
 	position: vec3,
 	size:     vec3,
 }
+
+dot :: proc {
+	dot_vec2,
+}
+
+dot_vec2 :: proc(v1: vec2, v2: vec2) -> f32 {
+	return v1.x * v2.x + v2.y * v2.y
+}

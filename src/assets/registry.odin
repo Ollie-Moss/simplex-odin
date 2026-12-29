@@ -21,11 +21,11 @@ Asset_Registry :: struct {
 	defaults_list:      map[typeid]rawptr,
 }
 
-make_registry :: proc() -> Asset_Registry {
-	return Asset_Registry {
-		asset_lists = make([dynamic]Asset_List),
-		type_to_asset_list = make(map[typeid]u32),
-	}
+make_registry :: proc() -> ^Asset_Registry {
+	reg := new(Asset_Registry)
+	reg.asset_lists = make([dynamic]Asset_List)
+	reg.type_to_asset_list = make(map[typeid]u32)
+	return reg
 }
 
 destroy_registry :: proc(registry: ^Asset_Registry) {

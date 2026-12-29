@@ -1,94 +1,66 @@
 package graphics
 
-import "core:fmt"
 import "core:math/linalg"
 import "simplex:view"
 import "simplex:vmath"
 
-projection :: proc(
-	cam: ^Camera,
+Camera :: struct #all_or_none {
+	nearZClip: f32,
+	farZClip:  f32,
 	transform: ^vmath.Transform,
-	surface: ^view.Surface,
-	calculate: Projection_Proc,
-) -> Projection {
-	return Projection {
-		cam = cam,
-		transform = transform,
-		surface = surface,
-		calculate = calculate_projection,
-		calculate_impl = calculate,
-	}
+	surface:   ^view.Surface,
+	variant:   Camera_Variant,
 }
 
-calculate_projection :: proc(projection: ^Projection) -> matrix[4, 4]f32 {
-	return projection.calculate_impl(projection.cam, projection.transform, projection.surface^)
-}
-
-Projection_Proc :: proc(_: ^Camera, _: ^vmath.Transform, _: view.Surface) -> matrix[4, 4]f32
-
-Projection :: struct {
-	cam:            ^Camera,
-	transform:      ^vmath.Transform,
-	surface:        ^view.Surface,
-	calculate:      proc(_: ^Projection) -> matrix[4, 4]f32,
-	calculate_impl: Projection_Proc,
-}
-
-Camera :: struct {
-	using camera: Camera_Base,
-	kind:         Camera_Kind,
-}
-
-Camera_Kind :: union {
-	Ortho_Camera,
-	Perspective_Camera,
-}
-
-Camera_Base :: struct {
-	nearZClip:  f32,
-	farZClip:   f32,
-	projection: Projection,
+Camera_Variant :: union {
+	^Ortho_Camera,
+	^Perspective_Camera,
 }
 
 Ortho_Camera :: struct {
-	zoom:            f32,
-	smoothing_speed: f32,
-	deadzone:        [2]vmath.vec2,
+	using base:  Camera,
+	zoom:        f32,
+	target_zoom: f32,
 }
 
-Perspective_Camera :: struct {}
+Perspective_Camera :: struct {
+	using base: Camera,
+}
 
-camera_2d :: proc(transform: ^vmath.Transform, surface: ^view.Surface) -> ^Camera {
-	cam := new(Camera)
-
-	cam.nearZClip = -100.0
-	cam.farZClip = 100.0
-	cam.projection = projection(cam, transform, surface, ortho_projection)
-
-	ortho := Ortho_Camera {
-		zoom = 1.0,
+camera_2d :: proc(transform: ^vmath.Transform, surface: ^view.Surface) -> ^Ortho_Camera {
+	cam := new(Ortho_Camera)
+	cam.base = Camera {
+		nearZClip = -100,
+		farZClip  = 100,
+		transform = transform,
+		surface   = surface,
+		variant   = cam,
 	}
-
-	cam.kind = ortho
+	cam.zoom = 1
+	cam.target_zoom = 1
 	return cam
 }
 
-ortho_projection :: proc(
-	cam: ^Camera,
-	transform: ^vmath.Transform,
-	surface: view.Surface,
-) -> matrix[4, 4]f32 {
-	ortho, is_ortho := cam.kind.(Ortho_Camera)
-	assert(is_ortho)
+calculate_projection :: proc(cam: ^Camera) -> matrix[4, 4]f32 {
+	switch c in cam.variant {
+	case ^Ortho_Camera:
+		return ortho_projection(c)
+	case ^Perspective_Camera:
+		return 1 // TODO: identity for now
+	}
+	return 1
+}
 
-	halfWidth := f32(surface.width) / ortho.zoom / 2.0
-	halfHeight := f32(surface.height) / ortho.zoom / 2.0
+ortho_projection :: proc(cam: ^Ortho_Camera) -> matrix[4, 4]f32 {
+	half_width := f32(cam.surface.width) / cam.zoom / 2
+	half_height := f32(cam.surface.height) / cam.zoom / 2
+	pos := cam.transform.position
 
 	return linalg.matrix_ortho3d(
-		transform.position.x - halfWidth,
-		transform.position.x + halfWidth,
-		transform.position.y - halfHeight,
-		transform.position.y + halfHeight,
+		pos.x - half_width,
+		pos.x + half_width,
+		pos.y - half_height,
+		pos.y + half_height,
 		cam.nearZClip,
 		cam.farZClip,
 	)

@@ -34,6 +34,7 @@ layout :: proc(tree: ^Tree, surface_size: vmath.vec2) {
 }
 
 layout_subtree :: proc(node: ^Node, surface_size: vmath.vec2, backend: ^Text_Backend) {
+	fixed_pass(node, backend)
 	hug_pass(node, .Width, backend)
 
 	grow_pass(node, surface_size, .Width)
@@ -99,6 +100,19 @@ is_main_axis :: proc(n: ^Node, a: Axis) -> bool {
 	return horizontal || vertical
 }
 
+fixed_pass :: proc(node: ^Node, backend: ^Text_Backend) {
+	breadth_first(node, fixed_sizing, backend)
+}
+
+fixed_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
+	if get_size_mode(node, .Width) == .Fixed && node.width.unit == .Pixels {
+		set_retained(node, .Width, node.width.size)
+	}
+	if get_size_mode(node, .Height) == .Fixed && node.height.unit == .Pixels {
+		set_retained(node, .Height, node.height.size)
+	}
+}
+
 hug_pass :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
 	reverse_breadth_first(node, hug_axis, axis, backend)
 }
@@ -124,9 +138,8 @@ hug_axis :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
 
 	// FIXME: Better indicator than 0 len & placement (this is label sizing)
 	label, is_label := &node.kind.(Label_Node)
-	if (!is_label) {
-		return
-	}
+	if (!is_label) do return
+
 	if get_retained(node, .Height)^ == 0 && get_size_mode(node, .Height) == .Hug {
 		set_retained(node, .Height, label.size * f32(len(label.lines)))
 	}
@@ -179,7 +192,7 @@ grow_axis :: proc(node: ^Node, axis: Axis) {
 	// TODO: Make this grow smallest first so each child ends up the same size
 	per_child_len := available_length / f32(len(growable_children))
 	for child in growable_children {
-		target_retained: f32 = get_retained(child, axis)^ + per_child_len
+		target_retained: f32 = per_child_len
 		set_retained(child, axis, target_retained)
 	}
 }

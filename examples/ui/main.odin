@@ -30,7 +30,7 @@ main :: proc() {
 
 	for !view.should_quit(window) {
 
-		perf.calculate_fps(&stats, 0.04)
+		perf.calculate_stats(&stats, 0.04)
 		graphics.clear_color(ui.hex(0x2C2B2E))
 		input_state := view.poll_events(window)
 
@@ -49,7 +49,7 @@ main :: proc() {
 	}
 }
 
-create_main_ui :: proc(state: ^view.InputState, fps_display: string) -> ui.Element {
+create_main_ui :: proc(state: ^view.Input_State, fps_display: string) -> ui.Element {
 	return ui.column(
 		ui.Style {
 			width_mode = .Grow,

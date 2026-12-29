@@ -8,7 +8,7 @@ import "vendor:OpenGL"
 import "vendor:glfw"
 
 Window_State :: struct {
-	input_state: ^InputState,
+	input_state: ^Input_State,
 	window:      ^Window,
 }
 
@@ -72,7 +72,7 @@ create_window :: proc(options: Window_Options) -> ^Window {
 	}
 
 	state := new(Window_State)
-	state.input_state = new(InputState)
+	state.input_state = new(Input_State)
 	state.window = window
 
 	glfw.SetWindowUserPointer(windowHandle, state)

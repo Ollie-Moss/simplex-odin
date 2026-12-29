@@ -141,7 +141,7 @@ Key :: enum i32 {
 	Menu         = glfw.KEY_MENU,
 }
 
-InputState :: struct {
+Input_State :: struct {
 	keys:              [glfw.KEY_LAST + 1]KeyState,
 	mouse_buttons:     [glfw.MOUSE_BUTTON_LAST + 1]KeyState,
 	scroll_delta:      f32,
@@ -159,7 +159,7 @@ InputState :: struct {
 // ---------------------------------------------------------------------------
 
 @(private)
-get_state :: #force_inline proc "contextless" (window: glfw.WindowHandle) -> ^InputState {
+get_state :: #force_inline proc "contextless" (window: glfw.WindowHandle) -> ^Input_State {
 	state := cast(^Window_State)glfw.GetWindowUserPointer(window)
 	return state.input_state
 }
@@ -192,7 +192,7 @@ init_input :: proc(window: ^Window) {
 
 // Call once per frame. Resets per-frame values, pumps GLFW events, updates
 // the mouse position, and returns the state for this frame.
-poll_events :: proc(window: ^Window) -> ^InputState {
+poll_events :: proc(window: ^Window) -> ^Input_State {
 	state := get_state(window.handle)
 	state.scroll_delta = 0
 
@@ -220,40 +220,40 @@ is_held :: proc {
 	is_held_mouse,
 }
 
-is_held_key :: proc(state: ^InputState, key: Key) -> bool {
+is_held_key :: proc(state: ^Input_State, key: Key) -> bool {
 	if key == .Unknown {return false}
 	s := state.keys[int(key)]
 	return s == .Pressed || s == .Repeat
 }
 
-is_held_mouse :: proc(state: ^InputState, button: MouseButton) -> bool {
+is_held_mouse :: proc(state: ^Input_State, button: MouseButton) -> bool {
 	s := state.mouse_buttons[int(button)]
 	return s == .Pressed || s == .Repeat
 }
 
-is_pressed_key :: proc(state: ^InputState, key: Key) -> bool {
+is_pressed_key :: proc(state: ^Input_State, key: Key) -> bool {
 	if key == .Unknown {return false}
 	s := state.keys[int(key)]
 	return s == .Pressed || s == .Repeat
 }
 
-is_pressed_mouse :: proc(state: ^InputState, button: MouseButton) -> bool {
+is_pressed_mouse :: proc(state: ^Input_State, button: MouseButton) -> bool {
 	s := state.mouse_buttons[int(button)]
 	return s == .Pressed || s == .Repeat
 }
 
-get_scroll_delta :: proc(state: ^InputState) -> f32 {
+get_scroll_delta :: proc(state: ^Input_State) -> f32 {
 	return state.scroll_delta
 }
 
-get_mouse_pos :: proc(state: ^InputState) -> vmath.vec2 {
+get_mouse_pos :: proc(state: ^Input_State) -> vmath.vec2 {
 	return state.current_mouse_pos
 }
 
-get_last_mouse_pos :: proc(state: ^InputState) -> vmath.vec2 {
+get_last_mouse_pos :: proc(state: ^Input_State) -> vmath.vec2 {
 	return state.last_mouse_pos
 }
 
-get_mouse_delta :: proc(state: ^InputState) -> vmath.vec2 {
+get_mouse_delta :: proc(state: ^Input_State) -> vmath.vec2 {
 	return state.current_mouse_pos - state.last_mouse_pos
 }

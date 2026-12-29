@@ -39,5 +39,5 @@ default_render :: proc(reg: ^assets.Asset_Registry, surface: ^view.Surface) {
 }
 
 default_render_cam :: proc(reg: ^assets.Asset_Registry, cam: ^Camera) {
-	render(&get_defaults(reg).renderer, reg, cam.projection.calculate(&cam.projection))
+	render(&get_defaults(reg).renderer, reg, calculate_projection(cam))
 }
