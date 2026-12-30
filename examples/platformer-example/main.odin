@@ -99,10 +99,7 @@ physics_system :: proc(
 	transform: ^vmath.Transform,
 	rb: ^Rigid_Body_2D,
 ) {
-	drag := -rb.velocity * rb.mass
-	if (transform.position.y <= 0) {
-		drag *= 4.0
-	}
+	drag := -rb.velocity * rb.mass * 4.0
 	append(&rb.forces, drag)
 
 	force_sum := vmath.vec2{0, 0}
@@ -119,11 +116,6 @@ physics_system :: proc(
 
 	position_delta := rb.velocity * f32(ctx.fixed_step.step)
 	transform.position += vmath.vec3{position_delta.x, position_delta.y, 0}
-
-	if (transform.position.y <= 0) {
-		rb.velocity.y = 0
-		transform.position.y = 0
-	}
 }
 
 render_system :: proc(
@@ -150,10 +142,12 @@ handle_movement :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) {
 	if (view.is_pressed(ctx.input_state, .Space) && transform.position.y <= 0) {
 		rb.velocity.y = character_controller.jump_force
 	}
+
 	if (view.is_held(ctx.input_state, .D)) {
 		rb.velocity.x += move_speed * 10 * f32(ctx.time_info.delta_time)
 		rb.velocity.x = math.min(move_speed, rb.velocity.x)
 	}
+
 	if (view.is_held(ctx.input_state, .A)) {
 		rb.velocity.x += -move_speed * 10 * f32(ctx.time_info.delta_time)
 		rb.velocity.x = math.max(-move_speed, rb.velocity.x)
@@ -173,9 +167,8 @@ create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
 
 	return ui.column(
 		ui.Style {
-			width_mode = .Fixed,
-			height_mode = .Grow,
-			width = ui.pixels(400),
+			width_mode = .Hug,
+			height_mode = .Hug,
 			color = color.hex(0x121211),
 			padding = {10, 10, 10, 10},
 			gap = 12,
@@ -186,12 +179,18 @@ create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
 				width_mode = .Grow,
 				height_mode = .Grow,
 				color = color.hex(0x262624),
-				padding = {top = 10, left = 10},
+				padding = {10, 10, 10, 10},
 			}, // header
 			ui.foreach(&stats, proc(t: ^string) -> ui.Element {
 					return ui.label(
-						{content = t^, font_name = "space_mono", color = {1, 1, 1, 1}, size = 24},
-						{height_mode = .Hug, color = {0, 0, 0, 0}},
+						{
+							content = t^,
+							font_name = "space_mono",
+							color = {1, 1, 1, 1},
+							size = 24,
+							wrapping = .No_Wrap,
+						},
+						{height_mode = .Fixed, width_mode = .Fixed, color = {0, 0, 0, 0}},
 					)}),
 		),
 	)

@@ -39,7 +39,6 @@ submit_ui_text_command :: proc(
 	font: ^graphics.Font,
 	cmd: ^ui.Text_Command,
 ) {
-
 	position := cmd.position.xy
 	for code_point, i in cmd.text {
 
@@ -67,6 +66,6 @@ submit_ui_text_command :: proc(
 			}
 		}
 
-		position.x += f32(char.advance) * char.scale * scale
+		position.x += f32(advance) * char.scale * scale
 	}
 }

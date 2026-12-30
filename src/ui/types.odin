@@ -1,7 +1,6 @@
 #+feature dynamic-literals
 package ui
 
-import "core:dynlib"
 import "core:mem"
 import "simplex:vmath"
 
@@ -58,8 +57,8 @@ Render_Command :: union {
 }
 
 Unit :: enum {
-	Pixels,
 	Percent,
+	Pixels,
 }
 
 Length :: struct {
@@ -88,8 +87,21 @@ CrossAlign :: enum {
 	End,
 }
 
+Overflow :: enum {
+	Hidden,
+	Scroll,
+}
+
+Text_Wrap :: enum {
+	Word_Wrap,
+	Character_Wrap,
+	No_Wrap,
+}
+
 Paint_Style :: struct {
-	color: vmath.vec4,
+	color:           vmath.vec4,
+	overflow_width:  Overflow,
+	overflow_height: Overflow,
 }
 
 Layout_Style :: struct {
@@ -117,13 +129,22 @@ Label_Element :: struct {
 	content:   string,
 	size:      f32,
 	color:     vmath.vec4,
+	wrapping:  Text_Wrap,
 }
 
 Label_Node :: struct {
-	using label: Label_Element,
-	lines:       [dynamic]string,
-	position:    vmath.vec2,
+	using element: Label_Element,
+	lines:         [dynamic]string,
+	position:      vmath.vec2,
 }
+
+// Scroll_Element :: struct {}
+
+// Scroll_Kind :: struct {
+// 	using element: Scroll_Element,
+// 	x_scroll:      f32,
+// 	y_scroll:      f32,
+// }
 
 // Input_Kind :: struct {
 // 	content:     string,

@@ -1,5 +1,6 @@
 package ui_host
 
+import "core:fmt"
 import "simplex:graphics"
 import "simplex:ui"
 import "simplex:vmath"
@@ -18,21 +19,12 @@ measure_text :: proc(
 ) -> f32 {
 	font_provider := cast(^Font_Provider)backend.data
 	font := resolve_font(font_provider, opts.font_name)
-	total_width: f32 = 0
-
-	position := vmath.vec2{0, 0}
+	pen_x: f32 = 0
 	for code_point, i in text {
-
 		char, scale := graphics.get_character(font, code_point, u16(opts.font_size))
 		offset := (opts.font_size - f32(char.texture_size.y)) * scale
 
 		descent := f32(char.texture_size.y - char.y_bearing) * scale
-		glyph_width := f32(char.texture_size.x) * scale
-		max_right := position.x + glyph_width
-
-		if max_right > total_width {
-			total_width = max_right
-		}
 
 		advance := char.advance
 		if i < len(text) - 1 {
@@ -43,7 +35,7 @@ measure_text :: proc(
 			}
 		}
 
-		position.x += f32(char.advance) * char.scale * scale
+		pen_x += f32(advance) * char.scale * scale
 	}
-	return total_width
+	return pen_x
 }

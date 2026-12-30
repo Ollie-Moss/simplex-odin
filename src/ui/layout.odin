@@ -1,6 +1,6 @@
-#+feature dynamic-literals
 package ui
 
+import "core:fmt"
 import "simplex:vmath"
 
 parent_flagged :: proc(node: ^Node) -> bool {
@@ -111,6 +111,17 @@ fixed_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
 	if get_size_mode(node, .Height) == .Fixed && node.height.unit == .Pixels {
 		set_retained(node, .Height, node.height.size)
 	}
+
+	label, is_label := &node.kind.(Label_Node)
+	if (!is_label || label.wrapping != .No_Wrap) do return
+
+	measured := backend.measure(
+		backend,
+		label.content,
+		Text_Measure_Options{font_name = label.font_name, font_size = label.size},
+	)
+	set_retained(node, .Height, label.size)
+	set_retained(node, .Width, measured)
 }
 
 hug_pass :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
@@ -125,12 +136,11 @@ hug_axis :: proc(node: ^Node, axis: Axis, backend: ^Text_Backend) {
 	gap := f32(max(0, len(node.children) - 1)) * node.gap
 	padding := get_padding(node, axis)
 
-	target_retained := gap + padding
-
+	target_retained: f32
 	if is_main_axis(node, axis) {
-		target_retained += sum_children(node, axis)
+		target_retained = gap + padding + sum_children(node, axis)
 	} else {
-		target_retained = get_largest_child(node, axis)
+		target_retained = padding + get_largest_child(node, axis)
 	}
 
 	set_retained(node, axis, target_retained)
@@ -190,6 +200,7 @@ grow_axis :: proc(node: ^Node, axis: Axis) {
 	}
 
 	// TODO: Make this grow smallest first so each child ends up the same size
+	// as some growable children might already have some length due to the hug pass
 	per_child_len := available_length / f32(len(growable_children))
 	for child in growable_children {
 		target_retained: f32 = per_child_len
@@ -219,13 +230,27 @@ text_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
 	}
 
 	clear(&label.lines)
+
+	if label.wrapping == .No_Wrap {
+	}
+
+	switch label.wrapping {
+	case .No_Wrap:
+		append(&label.lines, label.content[:])
+	case .Character_Wrap:
+		character_wrap(node, label, backend)
+	case .Word_Wrap:
+		word_wrap(node, label, backend)
+	}
+}
+
+character_wrap :: proc(node: ^Node, label: ^Label_Node, backend: ^Text_Backend) {
 	max_width := node.retained_width
 	start := 0
 	end := 0
 
-	// FIXME: Break on words and such instead of individual characters
 	for start < len(label.content) {
-		end := start
+		end = start
 		for end < len(label.content) {
 			measured := backend.measure(
 				backend,
@@ -238,14 +263,56 @@ text_sizing :: proc(node: ^Node, backend: ^Text_Backend) {
 			end += 1
 		}
 
-		// not even one char fits, so force progress with a single char
-		// to avoid an infinite loop
+		// not even one char fits, so just use a single char
+		// to stop infinite loop
 		if end == start {
 			end += 1
 		}
 
 		append(&label.lines, label.content[start:end])
 		start = end
+	}
+}
+
+word_wrap :: proc(node: ^Node, label: ^Label_Node, backend: ^Text_Backend) {
+	max_width := node.retained_width
+	start := 0
+	word_end := 0
+	end := 0
+
+	for start < len(label.content) {
+		end = start
+		for end < len(label.content) {
+			// find end of word
+			for char, i in label.content[word_end:] {
+				if char == ' ' || i == len(label.content) - word_end - 1 {
+					end = i + word_end
+					break
+				}
+			}
+
+			measured := backend.measure(
+				backend,
+				label.content[start:end + 1],
+				Text_Measure_Options{font_name = label.font_name, font_size = label.size},
+			)
+			if measured > max_width {
+				break
+			}
+
+			if end == word_end {
+				end += 1
+			}
+			word_end = end
+		}
+
+		// couldn't fit one word, so just advance by a word
+		// to stop infinite loop
+		if word_end == start {
+			word_end = end + 1
+		}
+		append(&label.lines, label.content[start:word_end])
+		start = word_end
 	}
 }
 
@@ -261,6 +328,7 @@ position_axis :: proc(node: ^Node, axis: Axis) {
 	}
 }
 
+// FIXME: these could probs be refactored but i think they work
 position_main_align :: proc(node: ^Node, axis: Axis) {
 	switch node.main_align {
 	case .Start:
@@ -340,6 +408,7 @@ position_main_align :: proc(node: ^Node, axis: Axis) {
 	}
 }
 
+// FIXME: thse could probs be refactored but i think they work
 position_cross_align :: proc(node: ^Node, axis: Axis) {
 	// pos + some_offset
 	pos := get_content_start(node, axis)
@@ -347,7 +416,7 @@ position_cross_align :: proc(node: ^Node, axis: Axis) {
 
 	for child in node.children {
 		offset: f32 = 0
-		#partial switch node.cross_align {
+		switch node.cross_align {
 		case .Start:
 		case .Center:
 			offset = (available - get_retained(child, axis)^) / 2

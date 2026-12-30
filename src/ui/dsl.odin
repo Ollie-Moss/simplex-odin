@@ -1,10 +1,8 @@
 package ui
 
-import "core:fmt"
 import "core:hash/xxhash"
 import "core:mem"
 import "core:strings"
-import "simplex:vmath"
 
 pixels :: proc(amount: f32) -> Length {
 	return {.Pixels, amount}
@@ -145,8 +143,8 @@ create_node :: proc(tree: ^Tree, id: ID, element: Element) -> ^Node {
 
 create_label_node :: proc(tree: ^Tree, element: Label_Element) -> Label_Node {
 	label := Label_Node {
-		label = element,
-		lines = make([dynamic]string, tree.allocator),
+		element = element,
+		lines   = make([dynamic]string, tree.allocator),
 	}
 	label.content = strings.clone(element.content, tree.allocator)
 	return label
@@ -165,8 +163,8 @@ update_node :: proc(tree: ^Tree, node: ^Node, element: Element) {
 
 	switch kind in element.kind {
 	case Label_Element:
-		if node_kind, ok := node.kind.(Label_Node); !ok || node_kind.label != kind {
-			delete_label_node(tree, &node_kind)
+		if label_node, ok := node.kind.(Label_Node); !ok || label_node.element != kind {
+			delete_label_node(tree, &label_node)
 			node.kind = create_label_node(tree, kind)
 			mark_dirty(tree, node)
 		}
@@ -213,6 +211,8 @@ update_node :: proc(tree: ^Tree, node: ^Node, element: Element) {
 }
 
 layout_boundary :: proc(node: ^Node) -> bool {
+	if label, is_label := node.kind.(Label_Node); is_label && label.wrapping == .No_Wrap do return false
+
 	return node.parent == nil || (node.width_mode == .Fixed || node.height_mode == .Fixed)
 }
 
