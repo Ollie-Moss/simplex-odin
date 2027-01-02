@@ -11,8 +11,9 @@ import "vendor:stb/truetype"
 Font_Handle :: assets.Asset_Handle
 
 Font_Config :: struct {
-	path:  string,
-	sizes: []u16,
+	path:     string,
+	raw_data: []u8,
+	sizes:    []u16,
 }
 
 Sized_Code_Point :: struct {
@@ -124,20 +125,36 @@ get_character :: proc(
 	return font.characters[i], f32(target_size) / f32(size)
 }
 
-load_font :: proc(registry: ^assets.Asset_Registry, config: Font_Config) -> Font_Handle {
+load_font_from_bytes :: proc(
+	registry: ^assets.Asset_Registry,
+	config: Font_Config,
+) -> Font_Handle {
+	return generate_font(registry, config.raw_data, config.sizes)
+}
 
-	data, _ := os.read_entire_file(config.path, context.temp_allocator)
+load_font :: proc(registry: ^assets.Asset_Registry, config: Font_Config) -> Font_Handle {
+	data, err := os.read_entire_file(config.path, context.allocator)
+	if err != nil {
+		panic(fmt.tprintf("Failed to load font file: %s", config.path))
+	}
+	defer free(raw_data(data))
+
+	return generate_font(registry, data, config.sizes)
+}
+
+
+generate_font :: proc(registry: ^assets.Asset_Registry, data: []u8, sizes: []u16) -> Font_Handle {
 	font_info: truetype.fontinfo
 
 	if (!truetype.InitFont(&font_info, raw_data(data), 0)) {
-		panic(fmt.tprintf("Ahhh font did not load: %s", config.path))
+		panic("AHH FONT FUCKED")
 	}
 
 	max_texture_size: i32 = 2048
 
 	font := Font {
 		atlas_size = f32(max_texture_size),
-		sizes      = config.sizes if len(config.sizes) > 0 else DEFAULT_FONT_SIZES[:],
+		sizes      = sizes if len(sizes) > 0 else DEFAULT_FONT_SIZES[:],
 	}
 	truetype.GetFontVMetrics(&font_info, &font.ascent, &font.descent, &font.line_gap)
 
@@ -230,15 +247,7 @@ load_font :: proc(registry: ^assets.Asset_Registry, config: Font_Config) -> Font
 			single_channel_image_buffer[i] if single_channel_image_buffer[i] > 0 else 0
 	}
 
-	// image.write_png(
-	// 	"packed_font",
-	// 	max_texture_size,
-	// 	max_texture_size,
-	// 	1,
-	// 	raw_data(tex_buffer),
-	// 	max_texture_size,
-	// )
-
+	// FIX ME: Maybe we should cache and hot reload via some persisten file
 	texture := Texture {
 		width           = max_texture_size,
 		height          = max_texture_size,

@@ -28,6 +28,11 @@ make_sparse_set :: proc($T: typeid) -> ^Sparse_Set {
 	return sparse_set
 }
 
+destroy_sparse_set :: proc(sparse_set : ^Sparse_Set) {
+    free(sparse_set.data)
+    free(sparse_set)
+}
+
 sparse_set_contains :: proc(sparse_set: ^Sparse_Set, index: u32) -> bool {
 	return paged_array_get(&sparse_set.sparse, index) != NULL_INDEX
 }

@@ -1,9 +1,8 @@
-package graphics
+package vmath
 
 import "core:math/linalg"
-import "simplex:vmath"
 
-calculate_projection :: proc(viewport_size: vmath.vec2) -> matrix[4, 4]f32 {
+calculate_projection :: proc(viewport_size: vec2) -> matrix[4, 4]f32 {
 	nearZClip: f32 = -100.0
 	farZClip: f32 = 100.0
 

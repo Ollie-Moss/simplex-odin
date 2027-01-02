@@ -40,6 +40,7 @@ store_font :: proc(
 	if font_name in font_provider.store {
 		panic(fmt.tprint("Font already in Font_Provider with name ", font_name))
 	}
+	// FIXME: Should probably assert that the handle is valid
 
 	font_provider.store[font_name] = handle
 }

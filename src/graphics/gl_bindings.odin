@@ -42,7 +42,10 @@ Quad_Vertex_2D :: struct {
 	color:            vmath.vec4,
 	texture_position: vmath.vec2,
 	texture_size:     vmath.vec2,
-	texture:          Texture_Handle, // not used on GPU
+	radius:           vmath.vec4,
+	clip_rect:        vmath.vec4,
+	// not used on GPU
+	texture:          Texture_Handle,
 }
 
 @(rodata)

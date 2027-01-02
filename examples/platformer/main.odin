@@ -1,171 +1,160 @@
-#+feature dynamic-literals
-package example_simplex
+package platformer
 
 import "core:fmt"
-import "core:os"
-import "core:strings"
+import "core:math"
+import "simplex:app"
 import "simplex:assets"
-import "simplex:core"
+import "simplex:color"
 import "simplex:ecs"
 import "simplex:graphics"
-import "simplex:input"
+import "simplex:perf"
+import "simplex:physics"
 import "simplex:ui"
 import "simplex:ui_host"
 import "simplex:view"
 import "simplex:vmath"
 
-PlayerController :: struct {
+Character_Controller :: struct {
 	move_speed: f32,
+	jump_force: f32,
+}
+
+Renderer_2D :: struct {}
+
+ease_out :: proc(from, to, duration, dt: f32) -> f32 {
+	return math.lerp(from, to, 1 - math.pow(f32(0.01), dt / duration))
 }
 
 main :: proc() {
-	opts := core.Simplex_Options {
-		windowOptions = {windowSize = {1280, 720}, title = "Simplex"},
-		backgroundColor = {0.173, 0.169, 0.180, 1.00},
+	ctx := app.init({windowSize = {1280, 720}, title = "Simplex", vsync = false})
+	defer app.stop(&ctx)
+
+	main_ui := ui_host.make_ui(ctx.asset_reg, &ctx.window.surface)
+
+	space_mono := graphics.load_font_from_bytes(
+		ctx.asset_reg,
+		{raw_data = #load("../../fonts/space_mono.ttf")},
+	)
+	ui_host.store_font(main_ui.font_provider, "space_mono", space_mono)
+
+	cam2d := graphics.camera_2d(&ctx.window.surface)
+	cam2d.transform.position.y = 360 // just to line up the bottom of the cam with y: 0
+
+	player := create_player(ctx.ecs_reg)
+
+	physics_view := ecs.create_view(ctx.ecs_reg, vmath.Transform, physics.Rigid_Body_2D)
+	render_view := ecs.create_view(ctx.ecs_reg, vmath.Transform, Renderer_2D)
+
+	for !view.should_quit(ctx.window) {
+		app.begin_frame(&ctx)
+
+		handle_movement(&ctx, player)
+
+		for perf.tick_step(&ctx.fixed_step) {
+			ecs.iterate_view(&physics_view, &ctx, physics.physics_system)
+		}
+		ecs.iterate_view(&render_view, &ctx, render_system)
+
+		cam2d.target_zoom += ctx.input_state.scroll_delta * (0.5 * cam2d.target_zoom / 5.0)
+		cam2d.zoom = ease_out(cam2d.zoom, cam2d.target_zoom, 0.25, f32(ctx.time_info.delta_time))
+
+		graphics.default_render_cam(ctx.asset_reg, cam2d)
+
+		// ui
+		ui_host.layout(main_ui, create_main_ui(&ctx, player))
+		ui_host.render(main_ui, ctx.asset_reg)
+
+		app.end_frame(&ctx)
+	}
+}
+
+create_player :: proc(ecs_reg: ^ecs.Registry) -> ecs.Entity {
+	player := ecs.create_entity(ecs_reg)
+	ecs.emplace_component(ecs_reg, player, vmath.Transform{size = {50, 50, 0}})
+	ecs.emplace_component(ecs_reg, player, physics.Rigid_Body_2D{mass = 10})
+	ecs.emplace_component(ecs_reg, player, Renderer_2D{})
+	ecs.emplace_component(
+		ecs_reg,
+		player,
+		Character_Controller{move_speed = 700, jump_force = 750},
+	)
+	return player
+}
+
+render_system :: proc(
+	ctx: ^app.App_Ctx,
+	entity: ecs.Entity,
+	transform: ^vmath.Transform,
+	renderer: ^Renderer_2D,
+) {
+	graphics.draw_rect(
+		ctx.asset_reg,
+		position = transform.position,
+		size = transform.size.xy,
+		color = color.hex(0xFFFFFF),
+	)
+}
+
+handle_movement :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) {
+	transform := ecs.get_component(ctx.ecs_reg, player, vmath.Transform)
+	rb := ecs.get_component(ctx.ecs_reg, player, physics.Rigid_Body_2D)
+	character_controller := ecs.get_component(ctx.ecs_reg, player, Character_Controller)
+
+	move_speed := character_controller.move_speed
+
+	if (view.is_pressed(ctx.input_state, .Space) && transform.position.y <= 0) {
+		rb.velocity.y = character_controller.jump_force
 	}
 
-	simplex := core.make_simplex(opts)
-	core.init(&simplex)
+	if (view.is_held(ctx.input_state, .D)) {
+		rb.velocity.x += move_speed * 10 * f32(ctx.time_info.delta_time)
+		rb.velocity.x = math.min(move_speed, rb.velocity.x)
+	}
 
-	font := graphics.load_font(&simplex.asset_registry, {path = "fonts/arial.ttf"})
+	if (view.is_held(ctx.input_state, .A)) {
+		rb.velocity.x += -move_speed * 10 * f32(ctx.time_info.delta_time)
+		rb.velocity.x = math.max(-move_speed, rb.velocity.x)
+	}
+}
 
-	spriteShader := graphics.load_shader(
-		&simplex.asset_registry,
-		{vertexPath = "src/shaders/sprite.vert", fragmentPath = "src/shaders/sprite.frag"},
-	)
+create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
+	rb := ecs.get_component(ctx.ecs_reg, player, physics.Rigid_Body_2D)
+	trans := ecs.get_component(ctx.ecs_reg, player, vmath.Transform)
 
-	renderer := graphics.make_renderer_2D(spriteShader)
+	stats := make([dynamic]string, context.temp_allocator)
+	append(&stats, fmt.tprintf("fps:        % -8.0f", ctx.time_info.fps))
+	append(&stats, fmt.tprintf("frame time: % -8.3f ms", ctx.time_info.delta_time * 1000))
+	append(&stats, fmt.tprintf("player vel: (% 8.2f, % 8.2f)", rb.velocity.x, rb.velocity.y))
+	append(&stats, fmt.tprintf("player pos: (% 8.2f, % 8.2f)", trans.position.x, trans.position.y))
 
-	entity := ecs.create_entity(&simplex.registry)
-	ecs.emplace_component(&simplex.registry, entity, Renderable{color = {1, 0, 0, 1}})
 
-	camera_entity := ecs.create_entity(&simplex.registry)
-	ecs.emplace_component(
-		&simplex.registry,
-		camera_entity,
-		vmath.Transform{position = {0, 0, 0}, size = {0, 0, 0}},
-	)
-	ecs.emplace_component(
-		&simplex.registry,
-		camera_entity,
-		Camera {
-			zoom = 1,
-			viewport_size = vmath.ivec2(opts.windowOptions.windowSize),
-			smoothing_speed = 10.0,
-			deadzone = {{1, 1}, {1, 1}},
+	return ui.column(
+		ui.Style {
+			width_mode = .Hug,
+			height_mode = .Hug,
+			color = color.hex(0x121211),
+			padding = {10, 10, 10, 10},
+			gap = 12,
 		},
-	)
-
-	render_view := ecs.create_view(&simplex.registry, vmath.Transform, Renderable)
-	font_ptr := assets.get_asset(&simplex.asset_registry, graphics.Font, font)
-	stats := make_engine_stats()
-
-	files, err := os.read_all_directory_by_path("images", context.allocator)
-	if err != .NONE {
-		panic("aahhhh no images")
-	}
-
-	// for file in files {
-	// 	// skip nested dirs for now
-	// 	if file.type == .Directory {
-	// 		continue
-	// 	}
-	// 	handle := graphics.load_texture(&simplex.asset_registry, {path = file.fullpath})
-	// 	texture := assets.get_asset(&simplex.asset_registry, graphics.Texture, handle)
-	// 	fmt.println(texture.handle)
-	// 	tex_entity := ecs.create_entity(&simplex.registry)
-	// 	ecs.emplace_component(
-	// 		&simplex.registry,
-	// 		tex_entity,
-	// 		vmath.Transform {
-	// 			position = {500, 500, 0},
-	// 			size = {f32(texture.width), f32(texture.height), 0},
-	// 		},
-	// 	)
-	// 	ecs.emplace_component(
-	// 		&simplex.registry,
-	// 		tex_entity,
-	// 		Renderable{texture = handle, color = {1, 0, 0, 1}},
-	// 	)
-	// }
-
-	ui_renderer := graphics.make_renderer_2D(spriteShader)
-
-	font_provider := ui_host.make_font_provider(&simplex.asset_registry)
-	defer ui_host.delete_font_provider(font_provider)
-	backend := ui_host.make_backend(font_provider)
-
-	tree := ui.make_tree(backend)
-	ui_host.store_font(font_provider, "Arial", font)
-
-	defer ui.delete_tree(tree)
-
-	for !core.should_quit(&simplex) {
-		calculate_fps(&stats, 0.04)
-
-		input.update(simplex.window.windowHandle)
-
-		ecs.iterate_view(&render_view, &renderer, render_system)
-
-		fps_str := fmt.tprintf("%.0f", stats.fps)
-		fps_display := fmt.tprintf(
-			"FPS: |%s|",
-			strings.center_justify(fps_str, 20, " ", context.temp_allocator),
-		)
-
-		ui_view := ui.column(
+		ui.column(
 			ui.Style {
+				main_align = .Start,
 				width_mode = .Grow,
 				height_mode = .Grow,
-				color = ui.hex(0x121211),
+				color = color.hex(0x262624),
 				padding = {10, 10, 10, 10},
-				gap = 12,
-			},
-			ui.row(
-				ui.Style{width_mode = .Grow, height_mode = .Grow, color = ui.hex(0x262624)}, // header
-				ui.label(fps_display, {width_mode = .Grow, color = {0, 0, 0, 0}}),
-			),
-			ui.element(
-				ui.Style{width_mode = .Grow, color = ui.hex(0x262624)}, // content
-				ui.show(input.is_held_mouse(.Mouse1), ui.label("Mouse Held")),
-			),
-		)
-
-		surface_size := vmath.vec2(view.get_window_size(&simplex.window))
-
-		ui.reconcile(tree, ui_view)
-		ui.layout(tree, surface_size)
-		cmds := make([dynamic]ui.Render_Command, context.temp_allocator)
-		ui.render(tree.root, &cmds)
-		ui_host.render_ui(&ui_renderer, font_provider, &cmds)
-
-		cam := ecs.get_component(&simplex.registry, camera_entity, Camera)
-		cam_trans := ecs.get_component(&simplex.registry, camera_entity, vmath.Transform)
-		cam.viewport_size = view.get_window_size(&simplex.window)
-
-		cam.zoom = cam.zoom + (input.get_scroll_delta() * (0.5 * cam.zoom / 10.0))
-		if (input.is_held(input.MouseButton.Mouse3)) {
-			cam_delta := (input.get_mouse_delta() / cam.zoom)
-			cam_delta.y *= -1
-
-			cam_trans.position = cam_trans.position + vmath.vec3{cam_delta.x, cam_delta.y, 0}
-		}
-
-		graphics.clear_color(simplex.options.backgroundColor)
-		graphics.render(
-			&renderer,
-			&simplex.asset_registry,
-			calculate_camera_projection(cam_trans, cam),
-		)
-		graphics.render(
-			&ui_renderer,
-			&simplex.asset_registry,
-			graphics.calculate_projection(vmath.vec2(view.get_window_size(&simplex.window))),
-		)
-		view.update(simplex.window)
-
-		free_all(context.temp_allocator)
-	}
-
-	core.shutdown(&simplex)
+			}, // header
+			ui.foreach(&stats, proc(stat: ^string) -> ui.Element {
+					return ui.label(
+						{
+							content = stat^,
+							font_name = "space_mono",
+							color = {1, 1, 1, 1},
+							size = 24,
+							wrapping = .No_Wrap,
+						},
+						{height_mode = .Fixed, width_mode = .Fixed, color = {0, 0, 0, 0}},
+					)}),
+		),
+	)
 }

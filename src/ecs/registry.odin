@@ -10,11 +10,19 @@ Registry :: struct {
 	component_set_types: map[typeid]int,
 }
 
-make_registry :: proc() -> Registry {
-	registry: Registry = Registry{}
+make_registry :: proc() -> ^Registry {
+	registry := new(Registry)
 	registry.entity_set = make_sparse_set(struct {})
 	registry.next_new_entity = 0
 	return registry
+}
+
+destroy_registry :: proc(reg: ^Registry) {
+	destroy_sparse_set(reg.entity_set)
+	delete(reg.component_set_types)
+	delete(reg.free_entities)
+	delete(reg.component_sets)
+	free(reg)
 }
 
 _register_component_type :: proc(registry: ^Registry, $T: typeid) {

@@ -17,4 +17,5 @@ fi
 set -e
 
 echo "Building..."
-odin run "$DIR/" --collection:simplex=./src -o:speed
+odin build "$DIR/" --collection:simplex=./src -o:speed -out:build/build
+./build/build

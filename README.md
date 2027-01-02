@@ -31,11 +31,11 @@
 - [ ] Flex UI system 
     *Translate layout engine from C++ simplex with new found knowledge and experience*
     - [ ] Flex layout engine
-        - [ ] Sizing
-        - [ ] Positioning
-        - [ ] Text layout
-    - [ ] Reactive/dynamic elements/properties
-        - [ ] Minimal patching/re-renders
+        - [x] Sizing
+        - [x] Positioning
+        - [x] Text layout
+    - [x] Reactive/dynamic elements/properties 
+        - [x] Minimal patching/re-renders
     - [ ] Input/interactable elements
         - [ ] Events - (bubbling, custom events, etc)
         - [ ] Text input - (holding, modifier navigation, selection, etc, clicking)

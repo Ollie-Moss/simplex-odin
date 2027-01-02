@@ -1,7 +1,7 @@
 package graphics
 
-import "simplex:assets"
 import "core:fmt"
+import "simplex:assets"
 import gl "vendor:OpenGL"
 
 Shader :: distinct u32
@@ -9,11 +9,16 @@ Shader :: distinct u32
 Shader_Handle :: assets.Asset_Handle
 
 Shader_Config :: struct {
-	vertexPath:   string,
-	fragmentPath: string,
+	vertexPath:     string,
+	fragmentPath:   string,
+	vertexSource:   string,
+	fragmentSource: string,
 }
 
-load_shader :: proc(registry: ^assets.Asset_Registry, config: Shader_Config) -> Shader_Handle {
+load_shader_from_path :: proc(
+	registry: ^assets.Asset_Registry,
+	config: Shader_Config,
+) -> Shader_Handle {
 	assets.register_asset_list(registry, Shader, delete_shader)
 
 	program, shader_success := gl.load_shaders(config.vertexPath, config.fragmentPath)
@@ -25,6 +30,23 @@ load_shader :: proc(registry: ^assets.Asset_Registry, config: Shader_Config) -> 
 
 	shader: Shader = Shader(program)
 
+	return assets.insert_asset(registry, shader)
+}
+
+load_shader_from_source :: proc(
+	registry: ^assets.Asset_Registry,
+	config: Shader_Config,
+) -> Shader_Handle {
+	assets.register_asset_list(registry, Shader, delete_shader)
+
+	program, shader_success := gl.load_shaders_source(config.vertexSource, config.fragmentSource)
+	if !shader_success {
+		compile_err, type, link_err, linkTpye := gl.get_last_error_messages()
+		fmt.printf("COMPILE ERROR: \n", compile_err, "\nLINKING ERROR: \n", link_err)
+		panic("Failed to compile shaders")
+	}
+
+	shader: Shader = Shader(program)
 
 	return assets.insert_asset(registry, shader)
 }
