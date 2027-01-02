@@ -8,24 +8,16 @@ import "simplex:color"
 import "simplex:ecs"
 import "simplex:graphics"
 import "simplex:perf"
+import "simplex:physics"
 import "simplex:ui"
 import "simplex:ui_host"
 import "simplex:view"
 import "simplex:vmath"
 
-GRAVITY :: vmath.vec2{0, -1200}
-
 Character_Controller :: struct {
 	move_speed: f32,
 	jump_force: f32,
 }
-
-Rigid_Body_2D :: struct {
-	velocity: vmath.vec2,
-	forces:   [dynamic]vmath.vec2,
-	mass:     f32,
-}
-
 
 Renderer_2D :: struct {}
 
@@ -50,7 +42,7 @@ main :: proc() {
 
 	player := create_player(ctx.ecs_reg)
 
-	physics_view := ecs.create_view(ctx.ecs_reg, vmath.Transform, Rigid_Body_2D)
+	physics_view := ecs.create_view(ctx.ecs_reg, vmath.Transform, physics.Rigid_Body_2D)
 	render_view := ecs.create_view(ctx.ecs_reg, vmath.Transform, Renderer_2D)
 
 	for !view.should_quit(ctx.window) {
@@ -59,7 +51,7 @@ main :: proc() {
 		handle_movement(&ctx, player)
 
 		for perf.tick_step(&ctx.fixed_step) {
-			ecs.iterate_view(&physics_view, &ctx, physics_system)
+			ecs.iterate_view(&physics_view, &ctx, physics.physics_system)
 		}
 		ecs.iterate_view(&render_view, &ctx, render_system)
 
@@ -79,7 +71,7 @@ main :: proc() {
 create_player :: proc(ecs_reg: ^ecs.Registry) -> ecs.Entity {
 	player := ecs.create_entity(ecs_reg)
 	ecs.emplace_component(ecs_reg, player, vmath.Transform{size = {50, 50, 0}})
-	ecs.emplace_component(ecs_reg, player, Rigid_Body_2D{mass = 10})
+	ecs.emplace_component(ecs_reg, player, physics.Rigid_Body_2D{mass = 10})
 	ecs.emplace_component(ecs_reg, player, Renderer_2D{})
 	ecs.emplace_component(
 		ecs_reg,
@@ -87,35 +79,6 @@ create_player :: proc(ecs_reg: ^ecs.Registry) -> ecs.Entity {
 		Character_Controller{move_speed = 700, jump_force = 750},
 	)
 	return player
-}
-
-inverse_mass :: proc(rb: ^Rigid_Body_2D) -> f32 {
-	return 1.0 / rb.mass
-}
-
-physics_system :: proc(
-	ctx: ^app.App_Ctx,
-	entity: ecs.Entity,
-	transform: ^vmath.Transform,
-	rb: ^Rigid_Body_2D,
-) {
-	drag := -rb.velocity * rb.mass * 4.0
-	append(&rb.forces, drag)
-
-	force_sum := vmath.vec2{0, 0}
-	for force in rb.forces {
-		force_sum += force
-	}
-	clear(&rb.forces)
-
-	acceleration := vmath.vec2{0, 0}
-	acceleration += force_sum * inverse_mass(rb)
-	acceleration += GRAVITY
-
-	rb.velocity += acceleration * f32(ctx.fixed_step.step)
-
-	position_delta := rb.velocity * f32(ctx.fixed_step.step)
-	transform.position += vmath.vec3{position_delta.x, position_delta.y, 0}
 }
 
 render_system :: proc(
@@ -134,7 +97,7 @@ render_system :: proc(
 
 handle_movement :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) {
 	transform := ecs.get_component(ctx.ecs_reg, player, vmath.Transform)
-	rb := ecs.get_component(ctx.ecs_reg, player, Rigid_Body_2D)
+	rb := ecs.get_component(ctx.ecs_reg, player, physics.Rigid_Body_2D)
 	character_controller := ecs.get_component(ctx.ecs_reg, player, Character_Controller)
 
 	move_speed := character_controller.move_speed
@@ -155,7 +118,7 @@ handle_movement :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) {
 }
 
 create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
-	rb := ecs.get_component(ctx.ecs_reg, player, Rigid_Body_2D)
+	rb := ecs.get_component(ctx.ecs_reg, player, physics.Rigid_Body_2D)
 	trans := ecs.get_component(ctx.ecs_reg, player, vmath.Transform)
 
 	stats := make([dynamic]string, context.temp_allocator)
@@ -181,10 +144,10 @@ create_main_ui :: proc(ctx: ^app.App_Ctx, player: ecs.Entity) -> ui.Element {
 				color = color.hex(0x262624),
 				padding = {10, 10, 10, 10},
 			}, // header
-			ui.foreach(&stats, proc(t: ^string) -> ui.Element {
+			ui.foreach(&stats, proc(stat: ^string) -> ui.Element {
 					return ui.label(
 						{
-							content = t^,
+							content = stat^,
 							font_name = "space_mono",
 							color = {1, 1, 1, 1},
 							size = 24,
